@@ -173,7 +173,7 @@ export default function LocationWorkspace({ username, password, isAdmin }: Props
           {active && <article className="mt-4 rounded-2xl border border-slate-800 bg-slate-900 p-5">
             <div className="flex items-start justify-between"><div><p className="text-xs text-sky-300">{cats.get(active.category_id)?.name}</p><h2 className="text-2xl font-bold">{active.name}</h2></div><button aria-label="Chiudi dettagli" onClick={() => setSelected(null)}><X size={20}/></button></div>
             <p className="mt-2 flex items-center gap-2 text-sm text-slate-300"><MapPin size={16}/>{[active.address, active.city].filter(Boolean).join(", ")}</p>
-            {active.approximate && <p className="mt-1 text-xs text-amber-300">Posizione indicativa per città.</p>}
+            {active.approximate && <p className="mt-1 text-xs text-amber-300">Posizione indicativa. Verifica il civico prima del sopralluogo.</p>}
             <p className="mt-3 whitespace-pre-wrap text-sm">{active.notes}</p>
             <div className="mt-3 flex flex-wrap gap-4 text-sm">
               {[["Sito", active.website], ["Fonte", active.source_url]].map(([label, url]) => /^https?:\/\//i.test(url) ? <a key={label} href={url} target="_blank" rel="noreferrer" className="text-sky-300 underline">{label}</a> : null)}
