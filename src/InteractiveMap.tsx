@@ -5,8 +5,8 @@ type Category = { id: string; name: string; color: string };
 type Point = { id: string; name: string; category_id: string; city: string; address: string; lat: number; lng: number; website: string; notes: string; source_url: string; approximate: boolean };
 type Data = { categories: Category[]; points: Point[] };
 type Props = { username: string; password: string; isAdmin: boolean };
-const functionUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/interactive-map`;
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+const functionUrl = "https://eswmpsrnadpmqdccgesq.supabase.co/functions/v1/interactive-map";
+const anonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzd21wc3JuYWRwbXFkY2NnZXNxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2MTU3NjUsImV4cCI6MjExMzE5MTc2NX0.5Vyk8cwzgyUyeRgyFjGyJTvsmC02VY8EayZ19dIgOVE";
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 function project(lat: number, lng: number, zoom: number): [number, number] {
   const size = 256 * 2 ** zoom;
@@ -45,7 +45,7 @@ export default function InteractiveMap({ username, password, isAdmin }: Props) {
       if (action === "list") return readLocal(username);
       writeLocal(username, action, extra); return { success: true };
     }
-    const response = await fetch(functionUrl, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${anonKey}` }, body: JSON.stringify({ ...auth, action, ...extra }) });
+    const response = await fetch(functionUrl, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${anonKey}`, apikey: anonKey }, body: JSON.stringify({ ...auth, action, ...extra }) });
     const result = await response.json().catch(() => ({ error: "Risposta non valida" }));
     if (!response.ok) throw new Error(result.error || `Errore ${response.status}`);
     return result;

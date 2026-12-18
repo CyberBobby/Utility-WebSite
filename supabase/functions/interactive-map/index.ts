@@ -20,9 +20,15 @@ Deno.serve(async (req: Request) => {
     const username = str(body.username, 200);
     const password = typeof body.password === "string" ? body.password : "";
     if (!username || !password || password.length > 1000) return reply({ error: "Accesso negato" }, 401);
-    // Same authentication as the existing access-manager portal. Never return credentials.
-    const { data: user, error: authError } = await db.from("app_users").select("id,is_admin").eq("username", username).eq("password", password).maybeSingle();
-    if (authError || !user) return reply({ error: "Accesso negato" }, 401);
+    // Bridge to the existing portal login. Credentials are verified and never stored here.
+    const auth = await fetch("https://tyhmkmgdqvhxqkzkwsim.supabase.co/functions/v1/access-manager?action=login", {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR5aG1rbWdkcXZoeHFremt3c2ltIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU2NjE4MzYsImV4cCI6MjEwMTIzNzgzNn0.QLobiWCRRZtKWGI2cgqJpHnsDm_7gzlbl544HjBSK2E", apikey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR5aG1rbWdkcXZoeHFremt3c2ltIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU2NjE4MzYsImV4cCI6MjEwMTIzNzgzNn0.QLobiWCRRZtKWGI2cgqJpHnsDm_7gzlbl544HjBSK2E" },
+      body: JSON.stringify({ username, password }),
+    });
+    if (!auth.ok) return reply({ error: "Accesso negato" }, 401);
+    const session = await auth.json();
+    if (!session.user?.id) return reply({ error: "Accesso negato" }, 401);
+    const user = { is_admin: session.user.isAdmin === true };
     if (body.action === "list") {
       const [categories, points] = await Promise.all([
         db.from("map_categories").select("*").order("name"),
