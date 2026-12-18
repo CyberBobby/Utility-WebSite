@@ -1,3 +1,4 @@
+import InteractiveMap from "@/InteractiveMap";
 import { useState } from "react";
 import {
   login,
@@ -73,6 +74,7 @@ export default function App() {
       <Header username={session.username} isAdmin={session.isAdmin} onLogout={handleLogout} />
       <main className="max-w-5xl mx-auto px-4 py-12">
         <SitesGrid sites={session.sites} />
+        <InteractiveMap username={session.username} password={session.password} isAdmin={session.isAdmin} />
         {session.isAdmin && <AdminPanel adminUsername={session.username} adminPassword={session.password} />}
       </main>
     </div>

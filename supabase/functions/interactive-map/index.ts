@@ -1,0 +1,76 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+};
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const str = (v: unknown, max = 500) => typeof v === "string" ? v.trim().slice(0, max) : "";
+const validId = (v: unknown) => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const validUrl = (v: string) => !v || /^https?:\/\/[^\s]+$/i.test(v);
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  if (req.method !== "POST") return reply({ error: "Metodo non consentito" }, 405);
+  try {
+    if (Number(req.headers.get("content-length") || 0) > 20000) return reply({ error: "Richiesta troppo grande" }, 413);
+    const body = await req.json();
+    const username = str(body.username, 200);
+    const password = typeof body.password === "string" ? body.password : "";
+    if (!username || !password || password.length > 1000) return reply({ error: "Accesso negato" }, 401);
+    // Same authentication as the existing access-manager portal. Never return credentials.
+    const { data: user, error: authError } = await db.from("app_users").select("id,is_admin").eq("username", username).eq("password", password).maybeSingle();
+    if (authError || !user) return reply({ error: "Accesso negato" }, 401);
+    if (body.action === "list") {
+      const [categories, points] = await Promise.all([
+        db.from("map_categories").select("*").order("name"),
+        db.from("map_waypoints").select("*").order("name"),
+      ]);
+      if (categories.error || points.error) return reply({ error: "Database mappa non disponibile. Applicare la migrazione." }, 500);
+      return reply({ categories: categories.data, points: points.data });
+    }
+    if (!user.is_admin) return reply({ error: "Operazione riservata agli amministratori" }, 403);
+    if (body.action === "create-category") {
+      const name = str(body.name, 80), color = str(body.color, 7);
+      if (!name || !/^#[0-9a-f]{6}$/i.test(color)) return reply({ error: "Categoria non valida" }, 400);
+      const { error } = await db.from("map_categories").insert({ name, color });
+      if (error) return reply({ error: error.code === "23505" ? "Categoria già presente" : "Salvataggio fallito" }, 400);
+      return reply({ success: true });
+    }
+    if (body.action === "delete-category") {
+      if (!validId(body.id)) return reply({ error: "ID non valido" }, 400);
+      const { error } = await db.from("map_categories").delete().eq("id", body.id);
+      if (error) return reply({ error: "Sposta prima i waypoint della categoria" }, 409);
+      return reply({ success: true });
+    }
+    if (body.action === "delete-point") {
+      if (!validId(body.id)) return reply({ error: "ID non valido" }, 400);
+      const { error } = await db.from("map_waypoints").delete().eq("id", body.id);
+      if (error) return reply({ error: "Eliminazione fallita" }, 400);
+      return reply({ success: true });
+    }
+    if (body.action === "save-point") {
+      const p = body.point ?? {};
+      const point = {
+        name: str(p.name, 200), category_id: p.category_id, city: str(p.city, 120),
+        address: str(p.address, 300), lat: p.lat, lng: p.lng,
+        website: str(p.website, 1000), source_url: str(p.source_url, 1000),
+        notes: str(p.notes, 4000), approximate: p.approximate === true,
+        updated_at: new Date().toISOString(),
+      };
+      if (!point.name || !point.city || !validId(point.category_id) ||
+        typeof point.lat !== "number" || !Number.isFinite(point.lat) || Math.abs(point.lat) > 85 ||
+        typeof point.lng !== "number" || !Number.isFinite(point.lng) || Math.abs(point.lng) > 180 ||
+        !validUrl(point.website) || !validUrl(point.source_url)) return reply({ error: "Dati waypoint non validi" }, 400);
+      if (p.id && !validId(p.id)) return reply({ error: "ID non valido" }, 400);
+      const result = p.id ? await db.from("map_waypoints").update(point).eq("id", p.id) : await db.from("map_waypoints").insert(point);
+      if (result.error) return reply({ error: "Salvataggio fallito. Verifica la categoria." }, 400);
+      return reply({ success: true });
+    }
+    return reply({ error: "Azione sconosciuta" }, 400);
+  } catch {
+    return reply({ error: "Richiesta non valida" }, 400);
+  }
+});
