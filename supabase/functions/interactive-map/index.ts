@@ -30,12 +30,18 @@ Deno.serve(async (req: Request) => {
     if (!session.user?.id) return reply({ error: "Accesso negato" }, 401);
     const user = { is_admin: session.user.isAdmin === true };
     if (body.action === "list") {
-      const [categories, points] = await Promise.all([
-        db.from("map_categories").select("*").order("name"),
-        db.from("map_waypoints").select("*").order("name"),
-      ]);
-      if (categories.error || points.error) return reply({ error: "Database mappa non disponibile. Applicare la migrazione." }, 500);
-      return reply({ categories: categories.data, points: points.data });
+      const categories = await db.from("map_categories").select("*").order("name");
+      if (categories.error) return reply({ error: "Categorie non disponibili." }, 500);
+      const points: unknown[] = [];
+      const pageSize = 1000;
+      for (let offset = 0; ; offset += pageSize) {
+        const page = await db.from("map_waypoints").select("*")
+          .order("name").order("id").range(offset, offset + pageSize - 1);
+        if (page.error) return reply({ error: "Database mappa non disponibile." }, 500);
+        points.push(...page.data);
+        if (page.data.length < pageSize) break;
+      }
+      return reply({ categories: categories.data, points });
     }
     if (!user.is_admin) return reply({ error: "Operazione riservata agli amministratori" }, 403);
     if (body.action === "create-category") {
