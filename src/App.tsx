@@ -1,5 +1,5 @@
-import InteractiveMap from "@/InteractiveMap";
-import { useState } from "react";
+import LocationWorkspace from "@/LocationWorkspace";
+import { useEffect, useState } from "react";
 import {
   login,
   adminList,
@@ -24,6 +24,7 @@ import {
   X,
   Link as LinkIcon,
   KeyRound,
+  MapPin,
 } from "lucide-react";
 
 interface Session {
@@ -39,6 +40,12 @@ export default function App() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [mapPage, setMapPage] = useState(() => window.location.hash === "#/map");
+  useEffect(() => {
+    const update = () => setMapPage(window.location.hash === "#/map");
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -69,12 +76,13 @@ export default function App() {
     return <LoginScreen username={username} password={password} setUsername={setUsername} setPassword={setPassword} onSubmit={handleLogin} error={error} loading={loading} />;
   }
 
+  if (mapPage) return <LocationWorkspace username={session.username} password={session.password} isAdmin={session.isAdmin} />;
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
       <Header username={session.username} isAdmin={session.isAdmin} onLogout={handleLogout} />
       <main className="max-w-5xl mx-auto px-4 py-12">
         <SitesGrid sites={session.sites} />
-        <InteractiveMap username={session.username} password={session.password} isAdmin={session.isAdmin} />
         {session.isAdmin && <AdminPanel adminUsername={session.username} adminPassword={session.password} />}
       </main>
     </div>
@@ -175,9 +183,15 @@ function SitesGrid({ sites }: { sites: SiteAccess[] }) {
       <h2 className="text-2xl font-bold text-white mb-2">Siti di Test</h2>
       <p className="text-slate-400 text-sm mb-8">I pulsanti sbloccati portano ai siti assegnati a te. Quelli bloccati richiedono autorizzazione.</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {sorted.map((site) => (
-          <SiteCard key={site.id} site={site} />
-        ))}
+        {sorted.slice(0, 2).map(site => <SiteCard key={site.id} site={site} />)}
+        <a href="#/map" className="group rounded-xl p-6 ring-1 ring-sky-400/40 bg-gradient-to-br from-sky-600/25 to-slate-800/50 transition hover:ring-sky-300">
+          <div className="mb-4 flex items-center justify-between">
+            <span className="text-lg font-semibold text-white">Location Finder</span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/20 text-sky-300"><MapPin className="h-5 w-5" /></span>
+          </div>
+          <p className="text-sm text-sky-200">Mappa Nord Italia · Waypoint e categorie</p>
+        </a>
+        {sorted.slice(3).map(site => <SiteCard key={site.id} site={site} />)}
       </div>
     </section>
   );
